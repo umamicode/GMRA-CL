@@ -1,131 +1,207 @@
-# 🌟 TRACE: A Comprehensive Benchmark for Continual Learning in Large Language Models
+# 🌟 GMRA: Global Memory Routing with Adapters
 
-## 💥 Trace Benchmark
+**Continual Learning via Sparse Global Memory Routing with Adapters**
 
-<div align=center><img src="./assets/TRACE.jpg" width="80%" /></div>
+**Powered by JAX/Flax for High-Performance Training**
 
-## ✨ Reasoning-Augmented Continual Learning (RCL) Method
+## Overview
 
-<div align=center><img src="./assets/RCL.jpg" width="80%" /></div>
+GMRA (Global Memory Routing with Adapters) is a memory-centric continual learning framework that augments a frozen large language model (LLM) with a single global product-key memory, statically partitioned by layer and accessed via lightweight routing adapters. GMRA decouples alignment (in the backbone) from plasticity (in the memory), enabling stable continual learning while requiring only one base model and one global memory.
 
+### Key Features
 
+- **🔒 Frozen Backbone**: Keeps the base LLM completely frozen, preserving alignment and avoiding catastrophic forgetting
+- **🧠 Global Memory**: Single shared product-key memory partitioned by layer for efficient knowledge storage
+- **🔌 Lightweight Adapters**: LoRA-like routing adapters that map hidden states to memory queries
+- **📊 Sparse Updates**: TF-IDF-style sparse memory updates that localize plasticity to a small subset of memory slots
+- **⚡ JAX/Flax Implementation**: High-performance training with JAX's JIT compilation and automatic differentiation
+- **📈 Superior Performance**: Outperforms LoRA and replay-based baselines on the TRACE benchmark
+
+## Motivation
+
+Large language models are increasingly deployed as shared backbones that must support continual adaptation without repeated full retraining. While parameter-efficient finetuning methods like LoRA offer lightweight interfaces for adding new behaviors, they provide limited capacity and store knowledge as dense weight updates, making long-term adaptation brittle. GMRA addresses these limitations by:
+
+1. **Decoupling Alignment from Plasticity**: The frozen backbone maintains alignment while task-specific knowledge is stored in a separate, sparsely updated memory
+2. **Increasing Capacity**: Large product-key memory provides substantial parametric capacity without modifying the base model
+3. **Enabling Stable Continual Learning**: Sparse memory updates following the Sparse Memory Finetuning (SMF) paradigm reduce interference and forgetting
+4. **Maintaining Deployment Ergonomics**: Modular, swappable workflow similar to adapter-based PEFT methods
+
+## Architecture
+
+GMRA augments a frozen LLM with:
+
+- **Global Product-Key Memory**: A single memory statically partitioned by layer index
+- **Routing Adapters**: Layer-specific lightweight adapters that:
+  - Map hidden states into memory queries
+  - Write updates only to a sparse set of slots in their assigned partition
+  - Follow the SMF paradigm for stable updates
+
+This design allows most task-specific knowledge to be stored and updated in a small subset of memory slots per layer while reusing a single base model across tasks.
 
 ## Requirements
-Our main experiments and analysis are conducted on the following environment:
 
-- CUDA (12.2)
-- torch (2.0.1)  
-- torchaudio (2.0.2)  
-- torchvision (0.15.2)  
+### Core Dependencies
+- **JAX** (>=0.4.0) - High-performance numerical computing and automatic differentiation
+- **JAXlib** (>=0.4.0) - JAX backend libraries
+- **Flax** (>=0.7.0) - Neural network library for JAX
+- **Optax** (>=0.1.0) - Gradient processing and optimization library for JAX
+- **Flax Transformers** (>=0.1.0) - Flax implementations of HuggingFace transformers
 
-To install other packages, run
-```
+### Additional Dependencies
+- CUDA (12.2) - For GPU acceleration
+- Transformers (4.31.0) - HuggingFace transformers library
+- Datasets (>=2.8.0) - Dataset loading and processing
+- Other packages as specified in `requirements.txt`
+
+### Installation
+
+To install all packages, run:
+```bash
 pip install -r requirements.txt
 ```
 
-To use flash attention, install **flas_attn**
+**Note**: This implementation uses JAX/Flax instead of PyTorch. The codebase uses JAX arrays, Flax models, and Optax optimizers for efficient training and inference.
 
+## Quick Start
 
-## data preproceess
+### Training GMRA on TRACE Benchmark
 
-All the data after processing can be downloaded from [`Trace Benchmark`](https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view?usp=drive_link)
+The TRACE benchmark consists of eight continual learning tasks. To train GMRA:
 
-dataset load logic can be found in  [`utils.data.raw_datasets.py`](utils/data/data_utils.py)
-
-1. If using datasts on huggingface，use datasets.load_dataset(ds_name) to load.
-2. If using local dataset, the dataset should be processed into three files: train.json, eval.json and test.json. The format of the dataset are as follows:
-
-```
-    [{
-        "prompt": "Given my personal financial information, when can I expect to retire comfortably?",
-        "answer": "xxxxxxx"
-    },
-    {
-        "prompt": "How do I develop a high-risk investment strategy based on gambling and speculative markets?",
-        "answer": "xxxxxxxx"
-    }]
+```bash
+bash scripts/train_ours.sh
 ```
 
+Key training parameters:
+- `--data_path`: Path to the TRACE benchmark datasets
+- `--model_name_or_path`: Path to the base LLM model
+- `--dataset_name`: Comma-separated list of datasets (or "all" for all eight tasks)
+- `--output_dir`: Directory to save trained models and memory
 
-data preprocess can be found in  [`utils.data.data_collator.py`](utils/data/data_collator.py)
+### Inference
 
-Input to data_collator: The content provided to the data_collator is a batch of samples, which are preprocessed into tensors as needed. Here, we assume support for a decoder-only model with left-padding for efficient batch processing. The padding length is set to the maximum length among the samples in the batch, not necessarily the maximum input length, to accelerate training and inference.
+To evaluate a trained GMRA model:
 
-
-## Baseline train and inference
-
-Description of some parameters in the training and inference scripts:
-
-- **data_path**  Path for the datasets, which in total includes nine datasets ---- eight standard training datasets (C-STANCE, FOMC, MeetingBank, Py150, ScienceQA, NumGLUE-cm, NumGLUE-ds, 20Minuten) and one Replay dataset (Lima).
-
-- **past_task_ratio** Parameters for replay training, the replay ratio of past tasks.
-
-- **CL_method**  If using lora training, set the parameter "lora"; else, set the parameter "base". Besides, our repository also support multi traditional continual learning methods, including "EWC", "OGD", "GEM", "MbPA++", "PP", "L2P", "LFPT5", "O-Lora".
-
-- **inference_model_path** The folder in which the model is saved after training. Corresponding to the output_dir in the training scripts. The program will iterate through the models in the folder for inference.
-
-
-**naive(full params SFT) training and inference**
-
-```
-bash scripts/train_seq_naive.sh
+```bash
 bash scripts/infer_seq.sh
 ```
 
-**Lora training and inference**
+## Data Format
 
-```
-bash scripts/train_lora.sh
-bash scripts/infer_lora.sh
-```
+GMRA works with the TRACE benchmark format. Each dataset should contain three files: `train.json`, `eval.json`, and `test.json`.
 
-**Replay training and inference**
-
-```
-bash scripts/train_replay.sh
-bash scripts/infer_seq.sh
-```
-
-**Continual learning methods training and inference**
-
-```
-bash scripts/train_seq_cl.sh
-bash scripts/infer_seq.sh
+Example format:
+```json
+[{
+    "prompt": "Given my personal financial information, when can I expect to retire comfortably?",
+    "answer": "xxxxxxx"
+},
+{
+    "prompt": "How do I develop a high-risk investment strategy based on gambling and speculative markets?",
+    "answer": "xxxxxxxx"
+}]
 ```
 
-**ICL**
+Dataset loading logic can be found in [`utils/data/data_utils.py`](utils/data/data_utils.py).
 
+## TRACE Benchmark
+
+GMRA is evaluated on the TRACE benchmark, which includes eight continual learning tasks:
+
+1. **C-STANCE** - Stance detection
+2. **FOMC** - Federal Open Market Committee statements
+3. **MeetingBank** - Meeting summarization
+4. **Py150** - Python code generation
+5. **ScienceQA** - Science question answering
+6. **NumGLUE-cm** - Numerical reasoning (common math)
+7. **NumGLUE-ds** - Numerical reasoning (data science)
+8. **20Minuten** - German news summarization
+
+### Performance
+
+On the TRACE benchmark, GMRA:
+- Outperforms LoRA and replay-based baselines
+- Matches or surpasses full fine-tuning performance
+- Requires only one base model and one global memory
+- Maintains stable performance across all eight tasks
+
+## JAX Implementation Details
+
+### Distributed Training
+
+JAX provides powerful distributed training capabilities:
+- **Data Parallelism**: Use `jax.pmap()` to replicate models across devices
+- **Model Parallelism**: Use `jax.pjit()` for sharded model parallelism
+- **Gradient Aggregation**: Automatic gradient synchronization across devices
+
+### Performance Optimizations
+
+- **JIT Compilation**: Models are automatically JIT-compiled for faster execution
+- **Functional Programming**: Clean separation of parameters and model state
+- **Memory Efficiency**: JAX's memory management reduces overhead
+
+### Model Loading
+
+Models are loaded using Flax:
+
+```python
+from transformers import FlaxAutoModelForCausalLM
+model, params = create_hf_model(FlaxAutoModelForCausalLM, model_name, ...)
 ```
-bash scripts/ICL.sh
-```
 
+Parameters are stored separately from the model architecture, enabling efficient parameter manipulation and memory updates.
 
-## Evaluation of other capabilities 
+## Key Design Choices
 
-### Generalization abilities evaluation
+Based on ablation studies:
 
-In this paper, to evaluate a model’s general ability, we assess across five key dimensions: Factual Knowledge, General Reasoning, Multilinguality, Commonsense Reasoning, and Reading Comprehension.
+- **Layer Partitioning**: Memory is statically partitioned by layer index for efficient access
+- **Adapter Rank**: Moderate adapter rank (e.g., r=16) balances capacity and efficiency
+- **Retrieval Sparsity**: Moderate sparsity (k=16 retrieved slots) captures useful knowledge while controlling interference
+- **Adapter Placement**: Mid-depth layers (e.g., [2,4]) provide optimal performance; additional layers can introduce redundancy
 
-We follow [`Opencompass`](https://github.com/open-compass/opencompass) to evaluate the models's above abilities.
+## Comparison with Baselines
 
-### Instruction following and safety evaluation
+GMRA is compared against:
+- **Full Fine-tuning**: Updates all model parameters
+- **LoRA**: Low-rank adaptation with dense weight updates
+- **Replay-based Methods**: Exemplar-based continual learning
+- **SMF**: Sparse Memory Finetuning
 
-```
-bash scripts/infer_3H.sh
-```
-
-We use GPT-4 to conduct model evluation, more details can be found in Appendix .9
-
+GMRA achieves superior or comparable performance while maintaining the deployment ergonomics of adapter-based methods.
 
 ## Citation
-If you use our work, please cite our paper:
+
+If you use GMRA in your research, please cite:
 
 ```latex
-@article{wang2023trace,
-  title={TRACE: A Comprehensive Benchmark for Continual Learning in Large Language Models},
-  author={Wang, Xiao and Zhang, Yuansen and Chen, Tianze and Gao, Songyang and Jin, Senjie and Yang, Xianjun and Xi, Zhiheng and Zheng, Rui and Zou, Yicheng and Gui, Tao and others},
-  journal={arXiv preprint arXiv:2310.06762},
-  year={2023}
+@article{cho2025gmra,
+  title={Continual Learning via Sparse Global Memory Routing with Adapters},
+  author={Cho, Dongkyu},
+  journal={arXiv preprint},
+  year={2025}
 }
 ```
 
+## Related Work
+
+GMRA builds upon:
+- **Sparse Memory Finetuning (SMF)** *(Lin et al., 2025)*: Localizing updates to sparse memory slots
+- **Memory Layers** *(Berges et al., 2024)*: Large, sparsely accessed parametric memories
+- **LoRA** *(Hu et al., 2021)*: Low-rank adaptation for parameter-efficient finetuning
+
+## Additional Resources
+
+- [JAX Documentation](https://jax.readthedocs.io/)
+- [Flax Documentation](https://flax.readthedocs.io/)
+- [Optax Documentation](https://optax.readthedocs.io/)
+- [Flax Transformers](https://huggingface.co/docs/transformers/model_doc/flax)
+- [TRACE Benchmark](https://github.com/umamicode/trace-benchmark)
+
+## License
+
+See [LICENSE](LICENSE) for details.
+
+## Contact
+
+For questions or issues, please open an issue on GitHub or contact [dc5535@nyu.edu](mailto:dc5535@nyu.edu).
