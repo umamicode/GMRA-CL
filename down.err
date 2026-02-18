@@ -1,0 +1,9 @@
+Fetching 12 files:   0%|          | 0/12 [00:00<?, ?it/s]Downloading 'README.md' to 'Llama-3.2-3B-Instruct/.cache/huggingface/download/Xn7B-BWUGOee2Y6hCZtEhtFu4BE=.55ce1d9728044d12f0856a0fcd715ee2ec2e449b.incomplete'
+Download complete. Moving file to Llama-3.2-3B-Instruct/README.md
+Downloading '.gitattributes' to 'Llama-3.2-3B-Instruct/.cache/huggingface/download/wPaCkH-WbT7GsmxMKKrNZTV4nSM=.a6344aac8c09253b3b630fb776ae94478aa0275b.incomplete'
+Download complete. Moving file to Llama-3.2-3B-Instruct/.gitattributes
+Fetching 12 files:   8%|▊         | 1/12 [00:00<00:01,  6.86it/s]Downloading 'USE_POLICY.md' to 'Llama-3.2-3B-Instruct/.cache/huggingface/download/UcPfAI5B08awK9_TiALuc0iOThI=.ac3c5f21b9779e3da0677d6d3c587778fe3a331e.incomplete'
+Downloading 'LICENSE.txt' to 'Llama-3.2-3B-Instruct/.cache/huggingface/download/cyBuwAu93UXke23CJCWORBYR70A=.085b47c1575cb889b7024030e60b78f54f0b8c9e.incomplete'
+Download complete. Moving file to Llama-3.2-3B-Instruct/LICENSE.txt
+Download complete. Moving file to Llama-3.2-3B-Instruct/USE_POLICY.md
+Fetching 12 files:  58%|█████▊    | 7/12 [00:12<00:08,  1.79s/it]Fetching 12 files: 100%|██████████| 12/12 [00:12<00:00,  1.00s/it]
